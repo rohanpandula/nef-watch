@@ -2,7 +2,7 @@
 
 # Public, SDK-free image. Nikon's x86-64 Windows SDK is supplied as a read-only
 # runtime mount and copied into private persistent state only after validation.
-FROM --platform=linux/amd64 python:3.12-slim-bookworm@sha256:8a7e7cc04fd3e2bd787f7f24e22d5d119aa590d429b50c95dfe12b3abe52f48b AS runtime
+FROM --platform=linux/amd64 python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/root \
@@ -40,18 +40,19 @@ ADD --checksum=sha256:cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a918407209
     https://download.visualstudio.microsoft.com/download/pr/65f6a2c9-1b34-43ef-8a5d-4bbdd407197a/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe \
     /opt/microsoft/VC_redist.x64.exe
 
-# Use the authenticated Debian snapshot that the pinned base image records in
-# its debian.sources comments.  Exact package versions remain rebuildable after
+# Upgrade inherited packages as well as new dependencies using a signed
+# snapshot newer than the base image. Exact versions remain rebuildable after
 # moving Bookworm mirrors prune superseded binaries.  Signature verification
 # stays enabled; only the archived Release file's elapsed Valid-Until is ignored.
 RUN sed -ri \
-      's|^URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20260802T000000Z|; s|^URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20260802T000000Z|' \
+      's|^URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20261211T000000Z|; s|^URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20261211T000000Z|' \
       /etc/apt/sources.list.d/debian.sources \
-    && grep -Fx 'URIs: https://snapshot.debian.org/archive/debian/20260802T000000Z' \
+    && grep -Fx 'URIs: https://snapshot.debian.org/archive/debian/20261211T000000Z' \
          /etc/apt/sources.list.d/debian.sources \
-    && grep -Fx 'URIs: https://snapshot.debian.org/archive/debian-security/20260802T000000Z' \
+    && grep -Fx 'URIs: https://snapshot.debian.org/archive/debian-security/20261211T000000Z' \
          /etc/apt/sources.list.d/debian.sources \
-    && apt-get -o Acquire::Check-Valid-Until=false update \
+    && apt-get -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
          g++-mingw-w64-x86-64=12.2.0-14+25.2 \
          libimage-exiftool-perl=12.57+dfsg-1 \
@@ -61,11 +62,11 @@ RUN sed -ri \
          libglx-mesa0=22.3.6-1+deb12u2 \
          libxfont2=1:2.0.6-1+deb12u1 \
          tini=0.19.0-1+b3 \
-         util-linux=2.38.1-5+deb12u3 \
+         util-linux=2.38.1-5+deb12u4 \
          wine=8.0~repack-4 \
          wine64=8.0~repack-4 \
          x11-utils=7.7+5 \
-         xvfb=2:21.1.7-3+deb12u12 \
+         xvfb=2:21.1.7-3+deb12u13 \
     && mkdir -p /usr/share/nef-watch \
     && dpkg-query -W -f='${binary:Package}\t${Version}\n' \
          | LC_ALL=C sort > /usr/share/nef-watch/runtime-packages.tsv \
@@ -156,7 +157,7 @@ RUN set -eux; \
 
 LABEL io.nef-watch.nikon-sdk.bundled="false"
 LABEL io.nef-watch.nikon-sdk.expected-manifest-fingerprint="0e8aba70b296966c03c407c8dd77ddee5c073924b9fb38f988881c366a1fbc51"
-LABEL io.nef-watch.debian.snapshot="20260802T000000Z"
+LABEL io.nef-watch.debian.snapshot="20261211T000000Z"
 LABEL io.nef-watch.source.fingerprint="${NEF_WATCH_SOURCE_FINGERPRINT}"
 LABEL org.opencontainers.image.revision="${NEF_WATCH_SOURCE_REVISION}"
 LABEL io.nef-watch.vc-redist.sha256="cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"

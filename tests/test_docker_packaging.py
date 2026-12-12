@@ -169,16 +169,23 @@ class PublicImagePackagingTests(unittest.TestCase):
         self.assertIn("NEF_WATCH_APP_HOME=/var/lib/nef-watch/home", dockerfile)
         self.assertIn("NEF_WATCH_RENDER_JOBS=1", dockerfile)
         self.assertIn(
-            "https://snapshot.debian.org/archive/debian/20260802T000000Z",
+            "https://snapshot.debian.org/archive/debian/20261211T000000Z",
             dockerfile,
         )
         self.assertIn(
-            "https://snapshot.debian.org/archive/debian-security/20260802T000000Z",
+            "https://snapshot.debian.org/archive/debian-security/20261211T000000Z",
             dockerfile,
         )
         self.assertIn("Acquire::Check-Valid-Until=false", dockerfile)
-        self.assertIn('io.nef-watch.debian.snapshot="20260802T000000Z"', dockerfile)
+        self.assertIn('io.nef-watch.debian.snapshot="20261211T000000Z"', dockerfile)
+        self.assertIn("APT::Update::Error-Mode=any", dockerfile)
+        self.assertLess(
+            dockerfile.index("apt-get upgrade -y"),
+            dockerfile.index("apt-get install -y"),
+        )
         for package in (
+            "util-linux=2.38.1-5+deb12u4",
+            "xvfb=2:21.1.7-3+deb12u13",
             "libcurl4=7.88.1-10+deb12u15",
             "libgl1-mesa-dri=22.3.6-1+deb12u2",
             "libglapi-mesa=22.3.6-1+deb12u2",

@@ -221,7 +221,7 @@ template_is_valid() {
   [[ -z "$unsafe" ]] || return 1
   template_profiles_are_valid "$template" || return 1
   find "$template/drive_c/windows/system32" -maxdepth 1 -type f \
-    -iname msvcp140.dll -print -quit | grep -q .
+    -iname msvcp140.dll -print -quit | grep . >/dev/null
 }
 
 remove_managed_wine_path() {
@@ -362,7 +362,7 @@ create_wine_template() (
   wait "$INIT_XVFB_PID" 2>/dev/null || true
   INIT_XVFB_PID=""
   find "$staging/drive_c/windows/system32" -maxdepth 1 -type f \
-    -iname msvcp140.dll -print -quit | grep -q . || {
+    -iname msvcp140.dll -print -quit | grep . >/dev/null || {
       echo "Wine template contains no native msvcp140.dll" >&2; return 70;
     }
   if [[ "$NIKON_RUNTIME_DIR" != /usr ]]; then
