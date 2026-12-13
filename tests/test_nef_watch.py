@@ -4192,5 +4192,161 @@ class Utf8AndHelperIsolationTests(unittest.TestCase):
                 os.kill(escaped, 0)
 
 
+class SaveProcessSettingsTests(unittest.TestCase):
+    """The settings file the NX helper parses, built without invoking it."""
+
+    def setUp(self):
+        import nx_saveprocess
+
+        self.mod = nx_saveprocess
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.source = self.root / "in.NEF"
+        self.source.write_bytes(b"nEF")
+        cache = mock.patch.object(self.mod, "DEFAULT_CACHE", self.root / "cache")
+        cache.start()
+        self.addCleanup(cache.stop)
+
+    def blob(self, **kwargs):
+        kwargs.setdefault("sidecar", None)
+        return self.mod.settings_blob(
+            Path("/in.NEF"), Path("/out.tif"), kwargs.pop("fmt", "tiff16"), **kwargs
+        )
+
+    def rows(self, text):
+        return text.split("\r\n")[:-1]
+
+    def test_every_row_is_key_value_and_crlf_terminated(self):
+        text = self.blob()
+        self.assertTrue(text.endswith("\r\n"))
+        self.assertNotIn("\n", text.replace("\r\n", ""))
+        for row in self.rows(text):
+            key, _, value = row.partition("=")
+            self.assertTrue(key)
+            self.assertTrue(value, f"empty value for {key}")
+
+    def test_sidecar_is_inserted_third(self):
+        rows = self.rows(self.blob(sidecar=Path("/a.nksc")))
+        self.assertEqual(rows[2], "SidecarFile=/a.nksc")
+
+    def test_absent_sidecar_leaves_no_row(self):
+        self.assertNotIn("SidecarFile", self.blob())
+
+    def test_quality_and_geometry_reach_the_right_keys(self):
+        rows = self.rows(
+            self.blob(fmt="jpeg", width=800, height=600, quality=97, dpi=72.5)
+        )
+        self.assertIn("ConvertWidth=800", rows)
+        self.assertIn("ConvertHeight=600", rows)
+        self.assertIn("JpegQuality=97", rows)
+        self.assertIn("DPI=72.500000", rows)
+
+    def test_format_selects_both_the_container_and_the_colour_type(self):
+        rows = self.rows(self.blob(fmt="lzw16"))
+        self.assertIn("Format=FileType_TIFF_LZW", rows)
+        self.assertIn("TiffOption=ColorType_RGB16", rows)
+
+    def test_the_eight_bit_lzw_option_differs_only_in_colour_type(self):
+        eight = self.rows(self.blob(fmt="lzw8"))
+        self.assertIn("Format=FileType_TIFF_LZW", eight)
+        self.assertIn("TiffOption=ColorType_RGB8", eight)
+
+    def run_main(self, *argv):
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main([str(self.source), str(self.root / "o.tif"), *argv])
+        return code, prepare
+
+    def test_bad_numbers_are_rejected_before_nx_is_touched(self):
+        for argv in (
+            ("--width", "-1"),
+            ("--height", "-1"),
+            ("--dpi", "nan"),
+            ("--dpi", "0.0000001"),
+            ("--quality", "0"),
+            ("--quality", "101"),
+        ):
+            code, prepare = self.run_main(*argv)
+            self.assertEqual(code, 1, argv)
+            prepare.assert_not_called()
+
+    def test_a_missing_source_is_a_different_code_from_a_bad_argument(self):
+        code = self.mod.main([str(self.root / "nope.NEF"), str(self.root / "o.tif")])
+        self.assertEqual(code, 2)
+
+    def test_output_may_not_overwrite_the_source(self):
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main([str(self.source), str(self.source)])
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+
+    def test_a_hard_link_to_the_source_is_still_the_source(self):
+        link = self.root / "linked.NEF"
+        try:
+            os.link(self.source, link)
+        except OSError:
+            self.skipTest("filesystem has no hard links")
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main([str(self.source), str(link)])
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+
+    def test_a_path_the_protocol_cannot_represent_is_rejected(self):
+        spaced = self.root / "in.NEF "
+        spaced.write_bytes(b"nEF")
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main([str(spaced), str(self.root / "o.tif")])
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+
+    def test_keep_settings_does_not_clobber_the_sidecar(self):
+        # A sidecar named `s.hyd` shares the stem of `s.tif`, so the settings
+        # path lands on the sidecar without its own guard.
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare, mock.patch.object(
+            self.mod.subprocess, "run"
+        ) as run:
+            def fake_run(argv, **kwargs):
+                rows = Path(argv[2]).read_text().splitlines()
+                out = next(r.split("=", 1)[1] for r in rows if r.startswith("OutputFile="))
+                Path(out).write_bytes(b"tiff")
+                return SimpleNamespace(returncode=0, stdout="FINISH ERROR_NONE\n", stderr="")
+
+            run.side_effect = fake_run
+            prepare.return_value = Path("/bin/true")
+            sidecar = self.root / "s.hyd"
+            sidecar.write_bytes(b"sidecar")
+            code = self.mod.main(
+                [
+                    str(self.source),
+                    str(self.root / "s.tif"),
+                    "--sidecar",
+                    str(sidecar),
+                    "--keep-settings",
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(sidecar.read_bytes(), b"sidecar")
+        self.assertFalse((self.root / "s.hyd.partial").exists())
+
+    def test_a_case_alias_of_the_source_is_still_the_source(self):
+        upper = self.root / "IN.NEF"
+        if not upper.exists():  # a case-sensitive filesystem keeps them apart
+            self.skipTest("case-sensitive filesystem")
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main([str(self.source), str(upper)])
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+
+    def test_output_may_not_overwrite_the_sidecar(self):
+        sidecar = self.root / "a.nksc"
+        sidecar.write_bytes(b"x")
+        with mock.patch.object(self.mod, "prepare_bundle") as prepare:
+            code = self.mod.main(
+                [str(self.source), str(sidecar), "--sidecar", str(sidecar)]
+            )
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

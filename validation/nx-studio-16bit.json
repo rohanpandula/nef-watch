@@ -1,0 +1,44 @@
+{
+  "captured_at": "2026-12-12",
+  "nx_studio": "1.10.1.3002",
+  "platform": "macOS 27.2 arm64",
+  "format": "lzw16",
+  "shape_y_x_rgb": [
+    6048,
+    4032,
+    3
+  ],
+  "icc_sha256": "49caea94c9d36322910350ee37f1fa09629bed70e01cf615a6863ad3f8d1475e",
+  "images": [
+    {
+      "source_nef": "DSC_0722.NEF",
+      "source_sha256": "ecdf2aaa435296328de24e2eddc8e08c3c4a7e2efd9abb0320f7e1a41dc74e8a",
+      "gui_pixel_sha256": "ee73a47197252d5915ff52461225c5ea7238a24f8f25d409717e1202636ecd30"
+    },
+    {
+      "source_nef": "DSC_0723.NEF",
+      "source_sha256": "e2d684965085ae8bce4faf80c51f5d86ada2c6b3c1b82db12e8044522c512b14",
+      "gui_pixel_sha256": "be9eac7bcff0bcbeb13143be2524730780e7bd1e4ee33dc5106c3081444794d9"
+    },
+    {
+      "source_nef": "DSC_0724.NEF",
+      "source_sha256": "36900f69e904442fe1c59c704234a9fc1bb9310586b8095e7a102f92e551943f",
+      "gui_pixel_sha256": "2ff3725549016e40697f651b2a998ffcdb8d331b171c336feb9750fd3b236ac8"
+    },
+    {
+      "source_nef": "DSC_0725.NEF",
+      "source_sha256": "b3c3c9f1e7f12a9f84d540d8449bd10abaefd89eca94a090c9739a6d349bfd45",
+      "gui_pixel_sha256": "696d21c6eb9c09a74487be6064e922e7fa1d4e70a15b5f1413e3bf956b535224"
+    },
+    {
+      "source_nef": "DSC_0726.NEF",
+      "source_sha256": "c0cbb97cfc6f8cfd51343891b7b1047d3a4d2f54059468fb9ea08dbd3280146a",
+      "gui_pixel_sha256": "677e58aefef27fe84e97b685ca993bad2024212f932bf82d4e7c2db70c86cb98"
+    },
+    {
+      "source_nef": "DSC_0727.NEF",
+      "source_sha256": "6e7b5bf58c2877b74b81d2cf4da7580eb452f6f46a651ce0dbd411c1be82fe6a",
+      "gui_pixel_sha256": "75007437f85dccf856a33bc32fc3d591c8c920d79318439c74bc51abad863093"
+    }
+  ]
+}

@@ -9,10 +9,10 @@ rendering baked in — targeting the look NX Studio produces — by driving Niko
 and converts them; or run it once over a folder you already have. It can also
 produce **JPEG** for sharing, and transcode NEF → **DNG**.
 
-Lightroom and Capture One don't match Nikon's color, and NX Studio has no command
-line. `nef-watch` uses Nikon's actual rendering engine, so the output is visually
-very close to NX Studio (mean abs error ≈ 1.7/255), but current exports are not
-pixel-identical — see [Validation](#validation).
+The default Nikon SDK renderer comes close to NX Studio in 8-bit TIFF tests
+([mean absolute error ≈ 1.7/255](#validation)). The separate
+[16-bit macOS helper](#matching-nx-studio-at-16-bits-on-macos) matched NX
+Studio’s pixels and color profile exactly on all six test files.
 
 ## Features
 
@@ -310,6 +310,25 @@ quality, and color-process tests localize that mismatch to the 8-bit noise/dithe
 realization but do not make it exact. The exact validator intentionally fails the
 current baseline; full method, current counts, and the macOS/Linux/Docker gate are in
 [`docs/VALIDATION.md`](docs/VALIDATION.md).
+
+### Matching NX Studio at 16 bits on macOS
+
+The standalone [SaveProcess helper](docs/SAVEPROCESS.md) uses the exporter
+bundled with NX Studio on Apple Silicon. On six Nikon Z f NEFs exported at
+full size without sidecars, **all 438,939,648 RGB samples and all six ICC
+profiles matched** the NX Studio 1.10.1 GUI exports. Export timestamps varied.
+
+```bash
+python3 tool/nx_saveprocess.py DSC_0001.NEF /tmp/ref/DSC_0001.tif --format lzw16
+```
+
+The helper copies NX Studio into a local cache and signs the copy’s
+SaveProcess executable ad hoc. The installed app stays unchanged.
+The watcher and Unraid container still use the Nikon Image SDK. The watcher's
+`--bits 16` selects sample depth and keeps the SDK renderer. See the
+[16-bit comparison and repeatability tests](docs/VALIDATION.md#16-bit-nx-studio-comparison).
+
+### Unraid validation
 
 For an Unraid deployment, the separate runtime acceptance verifier compares a
 new exact local image ID against the recorded Linux source, SDK-manifest,

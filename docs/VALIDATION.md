@@ -37,6 +37,38 @@ help describe the error, but they do not establish its cause. The measurements
 above establish visual similarity only. They do **not** satisfy an exact
 decoded-pixel requirement: any non-zero MAE or maximum delta fails a 1:1 gate.
 
+## 16-bit NX Studio comparison
+
+On 2026-12-12, NX Studio 1.10.1.3002 on macOS 27.2 arm64 exported the six
+Z f NEFs from the original baseline (`DSC_0722` through `DSC_0727`) through
+its Export dialog. The inputs were copies verified by SHA-256, with no
+adjustment sidecars. The outputs were full-size 4032 × 6048 RGB TIFFs,
+16 bits per channel, LZW compression, orientation 1, with Nikon sRGB embedded.
+
+We compared these GUI exports with `tool/nx_saveprocess.py --format lzw16`
+and repeated the helper export in a second process for each file. We also
+ran the native macOS SDK via `nef_watch.py --once --bits 16`. The first
+helper run matched the GUI exactly, so both give the same SDK comparison.
+
+| Comparison across six NEFs | Differing RGB samples out of 438,939,648 | Mean absolute difference | Maximum |
+|---|---:|---:|---:|
+| 16-bit helper vs GUI | 0 | 0 | 0 |
+| 16-bit helper vs repeat | 0 | 0 | 0 |
+| 16-bit macOS SDK vs helper | 283,488,917 | 1.045623 / 65,535 | 24 |
+| 8-bit helper vs repeat | 369,479,881 | 2.300542 / 255 | 12 |
+
+All ICC profiles matched. A second 16-bit GUI export of `DSC_0723` also
+matched the first exactly. All six 16-bit GUI/helper file hashes differed.
+For example, NX wrote different modification timestamps. The exact match
+covers the decoded image and embedded profile.
+
+The [16-bit reference hashes](../validation/nx-studio-16bit.json) come from
+the GUI exports. The [opt-in test](SAVEPROCESS.md#checking-a-render) verifies
+source hashes, renders from a fresh cache, and checks the decoded image and
+ICC hashes. The results apply to the tested version, camera, and settings.
+Other cameras, adjustment sidecars, and Windows/Wine remain unverified for
+this helper. The SDK baseline below is unchanged.
+
 ## Exact macOS/Linux/Docker parity gate
 
 `tool/validate_tiffs.py` is the executable honesty gate for exact parity. It is
